@@ -70,17 +70,24 @@ async function claudeDevlog(data) {
   return j.content?.map((b) => b.text || "").join("").trim() || null;
 }
 
+let cache = null;
 async function devlog() {
+  // Cache de 10 min: recarregar a página não dispara outra chamada ao Claude.
+  if (cache && Date.now() - cache.at < 10 * 60 * 1000) return cache.value;
   const data = await loadCommits();
   let source = "template (fallback)";
   let text = null;
-  try {
-    text = await claudeDevlog(data);
-    if (text) source = "Claude via conector Sprites";
-  } catch (e) {
-    console.error("Claude falhou, usando fallback:", e.message);
+  for (let attempt = 0; attempt < 2 && !text; attempt++) {
+    try {
+      text = await claudeDevlog(data);
+      if (text) source = "Claude via conector Sprites";
+    } catch (e) {
+      console.log("Claude falhou, usando fallback:", e.message);
+    }
   }
-  return { data, text: text || templateDevlog(data), source };
+  const value = { data, text: text || templateDevlog(data), source };
+  if (text) cache = { at: Date.now(), value };
+  return value;
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -108,39 +115,12 @@ small{opacity:.75}.lights{font-size:1.3rem;letter-spacing:4px}
 </div>
 <div class="lights">${lights}</div>
 <script>
-function melhorVoz(){
-  const vozes=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
-  const preferidas=['luciana','fernanda','maria','francisca','google português','microsoft francisca','microsoft maria'];
-  for(const nome of preferidas){
-    const v=vozes.find(v=>v.name.toLowerCase().includes(nome));
-    if(v)return v;
-  }
-  return vozes.find(v=>v.lang.toLowerCase()==='pt-br')||vozes[0]||null;
-}
-let fila=[],falando=false;
-function proxima(){
-  const frase=fila.shift();
-  if(!frase){falando=false;return;}
-  const u=new SpeechSynthesisUtterance(frase);
-  u.lang='pt-BR';u.rate=0.98;u.pitch=1.15;
-  const voz=melhorVoz();
-  if(voz)u.voice=voz;
-  u.onend=proxima;
-  u.onerror=proxima;
-  speechSynthesis.speak(u);
-}
 function narrar(){
-  const texto=document.getElementById('devlog').innerText.replace(/[*_#>]/g,'');
-  fila=texto.split(/(?<=[.!?…])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
-  speechSynthesis.cancel();
-  speechSynthesis.resume();
-  // Safari engole speak() logo após cancel(): espera um instante e
-  // enfileira frase a frase via onend, em vez de despejar tudo de uma vez.
-  setTimeout(()=>{if(!falando){falando=true;proxima();}},80);
-}
-if('speechSynthesis' in window){
-  speechSynthesis.getVoices();
-  speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+  const texto=document.getElementById('devlog').innerText.replace(/[*_#>]/g,' ');
+  const u=new SpeechSynthesisUtterance(texto);
+  u.lang='pt-BR';
+  u.rate=0.98;
+  speechSynthesis.speak(u);
 }
 </script></body></html>`;
 }
