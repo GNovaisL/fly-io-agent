@@ -117,20 +117,31 @@ function melhorVoz(){
   }
   return vozes.find(v=>v.lang.toLowerCase()==='pt-br')||vozes[0]||null;
 }
-function narrar(){
-  const texto=document.getElementById('devlog').innerText;
+let fila=[],falando=false;
+function proxima(){
+  const frase=fila.shift();
+  if(!frase){falando=false;return;}
+  const u=new SpeechSynthesisUtterance(frase);
+  u.lang='pt-BR';u.rate=0.98;u.pitch=1.15;
   const voz=melhorVoz();
-  speechSynthesis.cancel();
-  // Frase a frase: pausas naturais em vez de um bloco robótico só.
-  const frases=texto.split(/(?<=[.!?…])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
-  for(const frase of frases){
-    const u=new SpeechSynthesisUtterance(frase);
-    u.lang='pt-BR';u.rate=0.98;u.pitch=1.15;
-    if(voz)u.voice=voz;
-    speechSynthesis.speak(u);
-  }
+  if(voz)u.voice=voz;
+  u.onend=proxima;
+  u.onerror=proxima;
+  speechSynthesis.speak(u);
 }
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+function narrar(){
+  const texto=document.getElementById('devlog').innerText.replace(/[*_#>]/g,'');
+  fila=texto.split(/(?<=[.!?…])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+  speechSynthesis.cancel();
+  speechSynthesis.resume();
+  // Safari engole speak() logo após cancel(): espera um instante e
+  // enfileira frase a frase via onend, em vez de despejar tudo de uma vez.
+  setTimeout(()=>{if(!falando){falando=true;proxima();}},80);
+}
+if('speechSynthesis' in window){
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+}
 </script></body></html>`;
 }
 
