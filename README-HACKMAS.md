@@ -25,15 +25,22 @@ login do Claude Code no Sprite**: é só Node puro, sem dependências.
 ```bash
 git clone https://github.com/GNovaisL/fly-io-agent && cd fly-io-agent
 # copie server.mjs, examples/ e prompts/ deste pacote para a raiz
-sprite-env connectors find claude   # descubra a URL do gateway
-ANTHROPIC_BASE_URL=<url-do-gateway> ANTHROPIC_API_KEY=placeholder \
+sprite-env connectors find anthropic   # descubra a URL do gateway
+ANTHROPIC_BASE_URL=<url-do-gateway> ANTHROPIC_API_KEY=sprites \
 GITHUB_REPO=GNovaisL/fly-io-agent PORT=8080 node server.mjs
 ```
 
+Validado em 29/12 no Sprite `ellie-maria-sprite`: o conector usado é o
+**Anthropic (chave de API)**, porque o saldo comprado da organização estava
+zerado e o crédito promocional do Max não paga uso via linked billing — o
+conector Claude (linked billing) retornava 402. Com a chave de API guardada
+pela Fly.io no conector, a chamada sai pelo gateway, a chave nunca entra no
+Sprite e o crédito promocional paga. Modelo padrão: `claude-sonnet-5-6`
+(`claude-sonnet-4-5` não existe mais e retorna 404).
+
 As variáveis valem **só para o processo do app** — nunca exporte no shell do
 Claude Code (assinatura ≠ API cobrada por uso, como já corrigimos em 26/12).
-Confira o teto mensal em Linked platforms no Claude Console antes de deixar
-rodando; `max_tokens` já está limitado a 600 por geração.
+`max_tokens` já está limitado a 600 por geração.
 
 ## Roteiro da demo (60–90s)
 

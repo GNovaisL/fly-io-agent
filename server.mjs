@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
 const PORT = process.env.PORT || 8080;
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-4-5";
+const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-6";
 
 async function loadCommits() {
   const repo = process.env.GITHUB_REPO;
