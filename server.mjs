@@ -104,15 +104,33 @@ small{opacity:.75}.lights{font-size:1.3rem;letter-spacing:4px}
 <p><b>${esc(data.project)}</b> · ${esc(data.period)} · gerado via ${esc(source)}</p>
 <pre id="devlog">${esc(text)}</pre>
 <button onclick="narrar()">▶️ Ouvir a Ellie narrar</button>
-<p><small>Commits de exemplo fictícios na demo — nenhum repo privado foi exposto.</small></p>
+<p><small>Commits lidos do repo público — nenhum repo privado foi exposto.</small></p>
 </div>
 <div class="lights">${lights}</div>
 <script>
-function narrar(){
-  const u=new SpeechSynthesisUtterance(document.getElementById('devlog').innerText);
-  u.lang='pt-BR';u.rate=1.02;u.pitch=1.25;
-  speechSynthesis.cancel();speechSynthesis.speak(u);
+function melhorVoz(){
+  const vozes=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
+  const preferidas=['luciana','fernanda','maria','francisca','google português','microsoft francisca','microsoft maria'];
+  for(const nome of preferidas){
+    const v=vozes.find(v=>v.name.toLowerCase().includes(nome));
+    if(v)return v;
+  }
+  return vozes.find(v=>v.lang.toLowerCase()==='pt-br')||vozes[0]||null;
 }
+function narrar(){
+  const texto=document.getElementById('devlog').innerText;
+  const voz=melhorVoz();
+  speechSynthesis.cancel();
+  // Frase a frase: pausas naturais em vez de um bloco robótico só.
+  const frases=texto.split(/(?<=[.!?…])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+  for(const frase of frases){
+    const u=new SpeechSynthesisUtterance(frase);
+    u.lang='pt-BR';u.rate=0.98;u.pitch=1.15;
+    if(voz)u.voice=voz;
+    speechSynthesis.speak(u);
+  }
+}
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
 </script></body></html>`;
 }
 
