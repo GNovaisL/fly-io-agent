@@ -49,10 +49,10 @@ Claude Code (assinatura ≠ API cobrada por uso, como já corrigimos em 26/12).
 2. (10–35s) Mostra os commits entrando (repo público na tela) e a página
    gerando o devlog.
 3. (35–60s) Aperta o play e deixa a narração rodar sobre a interface brega.
-4. (60–90s) "Roda num Sprite da Fly.io e usa o conector Claude dos Sprites
-   para escrever o devlog, sem a chave entrar no Sprite. O suéter é de
-   propósito." Mostra o selo “gerado via Claude via conector Sprites” e fecha
-   no pisca-pisca.
+4. (60–90s) "Roda num Sprite da Fly.io e usa o conector Anthropic dos
+   Sprites para escrever o devlog, sem a chave entrar no Sprite. O suéter é
+   de propósito." Mostra o selo “gerado via Claude via conector Sprites” e
+   fecha no pisca-pisca.
 
 ## Texto do post (ajuste a rede)
 
@@ -63,9 +63,10 @@ Claude Code (assinatura ≠ API cobrada por uso, como já corrigimos em 26/12).
 
 ## Checklist de envio (meta 31/12)
 
-- [ ] Subir `server.mjs` + `examples/` + `prompts/` no `fly-io-agent`
-- [ ] Rodar no Sprite com o gateway do conector e conferir 1 devlog do Claude,
+- [x] Subir `server.mjs` + `examples/` + `prompts/` no `fly-io-agent`
+- [x] Rodar no Sprite com o gateway do conector e conferir 1 devlog do Claude,
       com a página mostrando “gerado via Claude via conector Sprites”
+      (validado em 29/12, serviço `http` com URL própria e narração ok)
 - [ ] Gravar a demo pelo roteiro acima e postar marcando @flydotio
 - [ ] Formulário: link do código + link da demo + 2 frases
 - [ ] Prazo final: antes da meia-noite PST de 01/01/2027 (~04h59 de 02/01 em Fortaleza)
