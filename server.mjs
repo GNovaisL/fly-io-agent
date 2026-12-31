@@ -6,6 +6,10 @@
 // so the demo never dies on a login or billing hiccup.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const PORT = process.env.PORT || 8080;
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-6";
@@ -54,8 +58,8 @@ async function claudeDevlog(data) {
   if (!base) return null;
   const tpl = await readFile(new URL("./prompts/devlog-prompt.md", import.meta.url), "utf8");
   const prompt = tpl
-    .replace("{{PERIOD}}", data.period)
-    .replace("{{COMMITS}}", data.commits.map((c) => `- ${c.date} ${c.sha} ${c.message}`).join("\n"));
+    .replaceAll("{{PERIOD}}", data.period)
+    .replaceAll("{{COMMITS}}", data.commits.map((c) => `- ${c.date} ${c.sha} ${c.message}`).join("\n"));
   const r = await fetch(`${base.replace(/\/$/, "")}/v1/messages`, {
     method: "POST",
     headers: {
@@ -63,7 +67,7 @@ async function claudeDevlog(data) {
       "x-api-key": process.env.ANTHROPIC_API_KEY || "placeholder",
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model: MODEL, max_tokens: 600, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
   });
   if (!r.ok) throw new Error(`Claude gateway ${r.status}`);
   const j = await r.json();
@@ -88,6 +92,22 @@ async function devlog() {
   const value = { data, text: text || templateDevlog(data), source };
   if (text) cache = { at: Date.now(), value };
   return value;
+}
+
+let audioCache = null;
+async function devlogAudio(text) {
+  const hash = createHash("sha256").update(text).digest("hex");
+  if (audioCache && audioCache.hash === hash) return audioCache.buffer;
+  const spoken = text.replace(/[*_#>`]/g, " ").replace(/\s+/g, " ").trim();
+  const file = join(tmpdir(), `ellie-devlog-${hash.slice(0, 16)}.mp3`);
+  await new Promise((resolve, reject) => {
+    execFile(process.env.EDGE_TTS_BIN || "edge-tts",
+      ["--voice", "pt-BR-FranciscaNeural", "--pitch=+10Hz", "--text", spoken, "--write-media", file],
+      { timeout: 60000 }, (err) => (err ? reject(err) : resolve()));
+  });
+  const buffer = await readFile(file);
+  audioCache = { hash, buffer };
+  return buffer;
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -115,12 +135,23 @@ small{opacity:.75}.lights{font-size:1.3rem;letter-spacing:4px}
 </div>
 <div class="lights">${lights}</div>
 <script>
-function narrar(){
-  const texto=document.getElementById('devlog').innerText.replace(/[*_#>]/g,' ');
-  const u=new SpeechSynthesisUtterance(texto);
-  u.lang='pt-BR';
-  u.rate=0.98;
-  speechSynthesis.speak(u);
+async function narrar(){
+  const btn=document.querySelector('button');
+  btn.disabled=true; btn.textContent='🐾 Preparando a voz da Ellie…';
+  try{
+    const r=await fetch('/api/audio');
+    if(!r.ok) throw new Error('audio '+r.status);
+    const blob=await r.blob();
+    const audio=new Audio(URL.createObjectURL(blob));
+    audio.onended=()=>{btn.disabled=false;btn.textContent='▶️ Ouvir a Ellie narrar';};
+    await audio.play();
+  }catch(e){
+    const texto=document.getElementById('devlog').innerText.replace(/[*_#>]/g,' ');
+    const u=new SpeechSynthesisUtterance(texto);
+    u.lang='pt-BR'; u.rate=0.98;
+    u.onend=()=>{btn.disabled=false;btn.textContent='▶️ Ouvir a Ellie narrar';};
+    speechSynthesis.speak(u);
+  }
 }
 </script></body></html>`;
 }
@@ -129,6 +160,18 @@ createServer(async (req, res) => {
   try {
     if (req.url === "/health") { res.end("ok"); return; }
     const d = await devlog();
+    if (req.url === "/api/audio") {
+      try {
+        const mp3 = await devlogAudio(d.text);
+        res.writeHead(200, { "content-type": "audio/mpeg", "cache-control": "public, max-age=600" });
+        res.end(mp3);
+      } catch (e) {
+        console.log("edge-tts falhou, página usa voz do navegador:", e.message);
+        res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+        res.end("voz indisponível");
+      }
+      return;
+    }
     if (req.url === "/api/devlog") {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(d, null, 2));
