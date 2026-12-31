@@ -98,7 +98,10 @@ let audioCache = null;
 async function devlogAudio(text) {
   const hash = createHash("sha256").update(text).digest("hex");
   if (audioCache && audioCache.hash === hash) return audioCache.buffer;
-  const spoken = text.replace(/[*_#>`]/g, " ").replace(/\s+/g, " ").trim();
+  const spoken = text.replace(/[*_#>`]/g, " ")
+    .replace(/Ellie Maria/g, "Éli Maria")
+    .replace(/\bEllie\b/g, "Éli")
+    .replace(/\s+/g, " ").trim();
   const file = join(tmpdir(), `ellie-devlog-${hash.slice(0, 16)}.mp3`);
   const bins = [process.env.EDGE_TTS_BIN, "edge-tts",
     join(process.env.HOME || "/home/sprite", ".local/bin/edge-tts"),
