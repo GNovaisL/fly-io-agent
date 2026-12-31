@@ -100,11 +100,22 @@ async function devlogAudio(text) {
   if (audioCache && audioCache.hash === hash) return audioCache.buffer;
   const spoken = text.replace(/[*_#>`]/g, " ").replace(/\s+/g, " ").trim();
   const file = join(tmpdir(), `ellie-devlog-${hash.slice(0, 16)}.mp3`);
-  await new Promise((resolve, reject) => {
-    execFile(process.env.EDGE_TTS_BIN || "edge-tts",
-      ["--voice", "pt-BR-FranciscaNeural", "--pitch=+10Hz", "--text", spoken, "--write-media", file],
-      { timeout: 60000 }, (err) => (err ? reject(err) : resolve()));
-  });
+  const bins = [process.env.EDGE_TTS_BIN, "edge-tts",
+    join(process.env.HOME || "/home/sprite", ".local/bin/edge-tts"),
+    "/home/sprite/.venv-edge/bin/edge-tts"].filter(Boolean);
+  let lastErr = null;
+  for (const bin of bins) {
+    try {
+      await new Promise((resolve, reject) => {
+        execFile(bin,
+          ["--voice", "pt-BR-FranciscaNeural", "--pitch=+10Hz", "--text", spoken, "--write-media", file],
+          { timeout: 60000 }, (err) => (err ? reject(err) : resolve()));
+      });
+      lastErr = null;
+      break;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
   const buffer = await readFile(file);
   audioCache = { hash, buffer };
   return buffer;
